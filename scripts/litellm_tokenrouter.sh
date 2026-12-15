@@ -87,7 +87,7 @@ RED_PNG = base64.b64decode(
 )
 body = {
     "model": os.environ["MODEL"],
-    "max_tokens": 64,
+    "max_tokens": 2048,
     "messages": [{
         "role": "user",
         "content": [
@@ -111,7 +111,8 @@ except Exception as e:  # HTTPError carries the gateway's message in its body
     print(f"::error::TokenRouter DeepSeek smoke request failed: {detail}")
     sys.exit(1)
 text = " ".join(b.get("text", "") for b in data.get("content", []) if isinstance(b, dict))
-print(f"Smoke reply: {text.strip()!r}")
+blocks = [b.get("type") for b in data.get("content", []) if isinstance(b, dict)]
+print(f"Smoke reply: {text.strip()!r} (blocks={blocks}, stop_reason={data.get('stop_reason')}, usage={data.get('usage')})")
 if not any(w in text.lower() for w in ("red", "crimson", "scarlet")):
     print("::error::The model did not see the test image (no 'red' in its reply): "
           "images are not reaching it through TokenRouter, so screenshot agents would be blind")
