@@ -26,7 +26,7 @@ export no_proxy="$NO_PROXY"
 [ -n "${GITHUB_ENV:-}" ] && { echo "NO_PROXY=$NO_PROXY" >> "$GITHUB_ENV"; echo "no_proxy=$NO_PROXY" >> "$GITHUB_ENV"; }
 
 if [ -z "${TOKENROUTER_API_KEY:-}" ]; then
-  echo "::error::tokenrouter_deepseek_free is set, but the LLM_API_KEY secret is empty (put your TokenRouter.com key there)"
+  echo "::error::llm_base_url=tokenrouter-free is set, but the LLM_API_KEY secret is empty (put your TokenRouter.com key there)"
   exit 1
 fi
 

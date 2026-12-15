@@ -44,11 +44,11 @@ Then open that persona's screenshots and report. Did it see the screen? Did it g
 
 ### TokenRouter.com's free DeepSeek route (OpenAI-format only)
 
-TokenRouter.com lists `deepseek/deepseek-v4.1-flash-1017-free` at $0, but that route only serves OpenAI Chat Completions / Responses, not Anthropic Messages, so it cannot go in `llm_base_url` directly. The `tokenrouter_deepseek_free` input bridges it: each runner starts a [LiteLLM](https://docs.litellm.ai/) proxy on `127.0.0.1:4000` ([scripts/litellm_tokenrouter.sh](../scripts/litellm_tokenrouter.sh)) that translates Claude Code's Anthropic Messages requests to OpenAI Chat Completions and forwards them to `https://api.tokenrouter.com/v1`. Your TokenRouter key goes in the `LLM_API_KEY` secret as usual; `model` and `llm_base_url` are overridden, so leave them alone.
+TokenRouter.com lists `deepseek/deepseek-v4.1-flash-1017-free` at $0, but that route only serves OpenAI Chat Completions / Responses, not Anthropic Messages, so it cannot go in `llm_base_url` directly. Setting `llm_base_url=tokenrouter-free` bridges it: each runner starts a [LiteLLM](https://docs.litellm.ai/) proxy on `127.0.0.1:4000` ([scripts/litellm_tokenrouter.sh](../scripts/litellm_tokenrouter.sh)) that translates Claude Code's Anthropic Messages requests to OpenAI Chat Completions and forwards them to `https://api.tokenrouter.com/v1`. Your TokenRouter key goes in the `LLM_API_KEY` secret as usual; `model` is overridden, so leave it alone.
 
 ```bash
 gh secret set LLM_API_KEY   # your TokenRouter.com key
-gh workflow run agent-testers.yml -f tokenrouter_deepseek_free=true \
+gh workflow run agent-testers.yml -f llm_base_url=tokenrouter-free \
   -f android_personas=anna -f ios_personas=none
 ```
 
