@@ -42,6 +42,18 @@ With `llm_base_url` set, [scripts/llm_env.sh](../scripts/llm_env.sh) sends every
 
 Then open that persona's screenshots and report. Did it see the screen? Did it get past the onboarding? Are the findings real? Claude Code is built and tested with Claude models, and OpenRouter's own guide warns that other models may not work as well: one may stop early, loop, or fail a tool call. That is a limit of the model, not of your setup.
 
+### TokenRouter.com's free DeepSeek route (OpenAI-format only)
+
+TokenRouter.com lists `deepseek/deepseek-v4.1-flash-1017-free` at $0, but that route only serves OpenAI Chat Completions / Responses, not Anthropic Messages, so it cannot go in `llm_base_url` directly. The `tokenrouter_deepseek_free` input bridges it: each runner starts a [LiteLLM](https://docs.litellm.ai/) proxy on `127.0.0.1:4000` ([scripts/litellm_tokenrouter.sh](../scripts/litellm_tokenrouter.sh)) that translates Claude Code's Anthropic Messages requests to OpenAI Chat Completions and forwards them to `https://api.tokenrouter.com/v1`. Your TokenRouter key goes in the `LLM_API_KEY` secret as usual; `model` and `llm_base_url` are overridden, so leave them alone.
+
+```bash
+gh secret set LLM_API_KEY   # your TokenRouter.com key
+gh workflow run agent-testers.yml -f tokenrouter_deepseek_free=true \
+  -f android_personas=anna -f ios_personas=none
+```
+
+The plan job first sends one small text+image request through the whole chain and fails the run before any build if the key is wrong, the free route is gone, or the image does not reach the model. The free route is a promotion with no published end date and no SLA: it can be throttled, repriced or removed at any time, and its effective context limit on this route is unverified, so start with one persona and check the first report's screenshots before scaling up.
+
 ## 3. Spend less with any model
 
 ### Where the money goes

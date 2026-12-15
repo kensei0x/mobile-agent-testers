@@ -62,6 +62,10 @@ on:
       llm_base_url:
         description: "Optional: any Anthropic-compatible API instead of Claude (OpenRouter, DeepSeek, Kimi, GLM...), key in the LLM_API_KEY secret. Quality depends on how well the model reads screenshots and reasons: docs/cheaper-models.md"
         default: ""
+      tokenrouter_deepseek_free:
+        description: "Use TokenRouter.com's free deepseek/deepseek-v4.1-flash-1017-free (key in the LLM_API_KEY secret) through a LiteLLM proxy in the runner that translates Anthropic Messages to OpenAI Chat Completions. Overrides model and llm_base_url. The plan job first checks the key, the free route and image input with one small request"
+        type: boolean
+        default: false
       block_hosts:
         description: Hosts the app must not reach during tests (analytics, ads), space-separated
         default: "app.posthog.com eu.i.posthog.com us.i.posthog.com graph.facebook.com api.mixpanel.com api2.amplitude.com"
@@ -113,6 +117,12 @@ jobs:
           TEMPLATE_KEY=3852fd09efc2d4fca26e8154e0595b241b82b850ddcc78bbee2961b03fb3a551
           KEY=$(sha256sum results_public.pem | cut -d' ' -f1)
           [ "$KEY" != "$TEMPLATE_KEY" ] || [ "$GITHUB_REPOSITORY" = pierridotite/mobile-agent-testers ] || { echo "::error::results_public.pem is still the template's key: run ./setup.sh, which creates your key and commits it"; exit 1; }
+      # Fail before any build if the TokenRouter key, free route or image input is broken
+      - name: TokenRouter DeepSeek free route (smoke)
+        if: inputs.tokenrouter_deepseek_free
+        env:
+          TOKENROUTER_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: bash scripts/litellm_tokenrouter.sh --smoke
       - id: m
         env:
           A: ${{ inputs.android_personas }}
@@ -322,6 +332,12 @@ jobs:
           sudo iptables -I OUTPUT -m owner --gid-owner noinet ! -o lo -j REJECT
           sudo ip6tables -I OUTPUT -m owner --gid-owner noinet ! -o lo -j REJECT
 
+      - name: LiteLLM proxy (TokenRouter DeepSeek free)
+        if: inputs.tokenrouter_deepseek_free
+        env:
+          TOKENROUTER_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: bash scripts/litellm_tokenrouter.sh
+
       - name: Emulator + agent
         uses: reactivecircus/android-emulator-runner@v2
         env:
@@ -338,9 +354,9 @@ jobs:
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
-          MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
-          LLM_API_KEY: ${{ (inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '' }}
+          MODEL: ${{ inputs.tokenrouter_deepseek_free && 'deepseek/deepseek-v4.1-flash-1017-free' || inputs.model }}
+          LLM_BASE_URL: ${{ inputs.tokenrouter_deepseek_free && 'http://127.0.0.1:4000' || inputs.llm_base_url }}
+          LLM_API_KEY: ${{ inputs.tokenrouter_deepseek_free && 'sk-local-litellm' || ((inputs.replay_traces == '' || inputs.repair != '') && secrets.LLM_API_KEY || '') }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
           REPLAY_PATH: ${{ inputs.replay_path }}
@@ -452,6 +468,12 @@ jobs:
           GH_TOKEN: ${{ secrets.SOURCE_REPO_TOKEN || github.token }}
         run: bash scripts/bug_report.sh
 
+      - name: LiteLLM proxy (TokenRouter DeepSeek free)
+        if: inputs.tokenrouter_deepseek_free
+        env:
+          TOKENROUTER_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: bash scripts/litellm_tokenrouter.sh
+
       - name: Agent
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -466,9 +488,9 @@ jobs:
           GEO: ${{ matrix.geo }}
           APP_ID: ${{ inputs.app_id }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
-          MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          MODEL: ${{ inputs.tokenrouter_deepseek_free && 'deepseek/deepseek-v4.1-flash-1017-free' || inputs.model }}
+          LLM_BASE_URL: ${{ inputs.tokenrouter_deepseek_free && 'http://127.0.0.1:4000' || inputs.llm_base_url }}
+          LLM_API_KEY: ${{ inputs.tokenrouter_deepseek_free && 'sk-local-litellm' || secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
         run: bash scripts/ios/run_agent.sh
@@ -526,6 +548,12 @@ jobs:
 
       # Hosts of block_hosts are blocked inside the browser (scripts/web/browser.py):
       # the tester is told where a link to one of them would have gone.
+      - name: LiteLLM proxy (TokenRouter DeepSeek free)
+        if: inputs.tokenrouter_deepseek_free
+        env:
+          TOKENROUTER_API_KEY: ${{ secrets.LLM_API_KEY }}
+        run: bash scripts/litellm_tokenrouter.sh
+
       - name: Browser + agent
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
@@ -541,9 +569,9 @@ jobs:
           GEO: ${{ matrix.geo }}
           WEB_URL: ${{ inputs.web_url }}
           BRIEF: ${{ inputs.bug_report != '' && inputs.brief == 'AGENT_BRIEF.md' && 'briefs/reproduce.md' || inputs.brief }}
-          MODEL: ${{ inputs.model }}
-          LLM_BASE_URL: ${{ inputs.llm_base_url }}
-          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          MODEL: ${{ inputs.tokenrouter_deepseek_free && 'deepseek/deepseek-v4.1-flash-1017-free' || inputs.model }}
+          LLM_BASE_URL: ${{ inputs.tokenrouter_deepseek_free && 'http://127.0.0.1:4000' || inputs.llm_base_url }}
+          LLM_API_KEY: ${{ inputs.tokenrouter_deepseek_free && 'sk-local-litellm' || secrets.LLM_API_KEY }}
           BLOCK_HOSTS: ${{ inputs.block_hosts }}
           RECORD_VIDEO: ${{ inputs.record_video }}
         run: bash scripts/web/run_agent.sh
