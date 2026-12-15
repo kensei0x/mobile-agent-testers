@@ -5,13 +5,13 @@
 set -euo pipefail
 export PYTHONUTF8=1   # Python on Windows writes cp1252 otherwise: titles in Arabic or Turkish would stop it
 RUN=$1
-REPO=$(gh repo view --json nameWithOwner -q .nameWithOwner)
+REPO=${GH_REPO:-$(gh repo view --json nameWithOwner -q .nameWithOwner)}
 PRIV=${2:-$HOME/.mobile-agent-testers/${REPO//\//_}.pem}; OUT=${3:-runs/$1}
 # a clean start: what an earlier try left there makes gh refuse to extract ("file exists")
 rm -rf "$OUT/enc"; mkdir -p "$OUT/enc"
 # only the testers' results, one folder each (not the app, which is large, nor the build log)
 for art in $(gh api "repos/$REPO/actions/runs/$RUN/artifacts" --paginate -q '.artifacts[] | select(.expired | not) | .name | select(startswith("results-"))'); do
-  gh run download "$RUN" -n "$art" -D "$OUT/enc/$art"
+  gh run download "$RUN" -R "$REPO" -n "$art" -D "$OUT/enc/$art"
 done
 for key in "$OUT"/enc/*/*.key.bin; do
   [ -f "$key" ] || { echo "No results to decrypt in run $RUN (expired after 14 days, or the run is still going)"; exit 1; }
